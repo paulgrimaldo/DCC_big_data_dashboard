@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>ELOGISTICS BI – Dashboard (Power BI)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Chart.js para visualizaciones -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#0f1115;
+      --panel:#151922;
+      --muted:#a6adbb;
+      --text:#e5e7eb;
+      --accent:#4f46e5;
+      --accent-2:#22c55e;
+      --accent-3:#f59e0b;
+      --accent-4:#ef4444;
+      --card:#0b0e14;
+      --chip:#22293a;
+      --border:#202635;
+      --shadow: 0 8px 24px rgba(0,0,0,.35);
+      --radius:16px;
+    }
+    *{ box-sizing:border-box }
+    body{
+      margin:0; background:var(--bg); color:var(--text);
+      font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial;
+    }
+    .app{ max-width:1280px; margin:0 auto; padding:24px 20px 64px }
+    header{
+      display:flex; align-items:center; justify-content:space-between; gap:16px;
+      margin-bottom:18px;
+    }
+    .brand{
+      display:flex; align-items:center; gap:12px;
+    }
+    .brand .logo{
+      width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,var(--accent),#8b5cf6);
+      box-shadow: 0 10px 24px rgba(79,70,229,.35);
+    }
+    .brand h1{
+      margin:0; font-weight:700; letter-spacing:.3px; font-size:18px;
+    }
+    .subtitle{ color:var(--muted); font-size:12px; margin-top:2px }
+    .controls{
+      display:grid; grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr; gap:12px; align-items:end;
+      background:var(--panel); padding:14px; border-radius:var(--radius); border:1px solid var(--border);
+      box-shadow:var(--shadow); position:sticky; top:0; z-index:3; backdrop-filter: blur(6px);
+    }
+    .control{ display:flex; flex-direction:column; gap:6px }
+    .control label{ color:var(--muted); font-size:12px }
+    .control input, .control select{
+      background:var(--card); color:var(--text); border:1px solid var(--border);
+      border-radius:10px; padding:10px 12px; outline:none;
+    }
+    .chips{ display:flex; gap:8px; flex-wrap:wrap }
+    .chip{
+      background:var(--chip); border:1px solid var(--border); color:#cbd5e1;
+      padding:8px 10px; border-radius:999px; cursor:pointer; user-select:none;
+      transition: .2s transform ease;
+    }
+    .chip.active{ background:linear-gradient(135deg,var(--accent),#7c3aed); color:white; border-color:transparent; }
+    .chip:hover{ transform: translateY(-1px) }
+    .reset{
+      background:transparent; color:#e5e7eb; border:1px dashed var(--border);
+      padding:10px 12px; border-radius:10px; cursor:pointer;
+    }
+    .grid{
+      margin-top:16px;
+      display:grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows:minmax(140px, auto); gap:14px;
+    }
+    .kpis{
+      grid-column: 1 / -1; display:grid; grid-template-columns: repeat(12, 1fr); gap:14px;
+    }
+    .kpi{
+      grid-column: span 3;
+      background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+      padding:14px 16px; box-shadow:var(--shadow);
+      display:flex; flex-direction:column; gap:8px; min-height:110px;
+    }
+    .kpi .title{ color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.4px }
+    .kpi .value{ font-size:24px; font-weight:800 }
+    .kpi .delta{ font-size:12px }
+    .kpi .pill{
+      align-self:flex-start; font-size:11px; padding:6px 8px; border-radius:999px;
+      background:rgba(255,255,255,.06); border:1px solid var(--border); color:#cbd5e1;
+    }
+    .panel{
+      background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+      padding:16px; box-shadow:var(--shadow);
+    }
+    .panel h3{ margin:0 0 10px 0; font-size:14px; color:#cbd5e1; letter-spacing:.3px }
+    .span-6{ grid-column: span 6 }
+    .span-7{ grid-column: span 7 }
+    .span-5{ grid-column: span 5 }
+    .span-12{ grid-column: 1 / -1 }
+    .legend{ color:var(--muted); font-size:12px; margin-top:8px }
+    .footer-note{ color:var(--muted); margin-top:18px; font-size:12px }
+    @media (max-width: 980px){
+      .controls{ grid-template-columns: 1fr; position:static }
+      .kpi{ grid-column:span 12 }
+      .span-6,.span-7,.span-5{ grid-column:span 12 }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <h1>ELOGISTICS BI — Operational Dashboard</h1>
+          <div class="subtitle">Modelo estrella · Multimoneda (USD / BOB oficial / BOB paralelo)</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTROLES -->
+    <div class="controls">
+      <div class="control">
+        <label>Moneda</label>
+        <div class="chips" id="currencyChips">
+          <div class="chip active" data-cur="USD">USD</div>
+          <div class="chip" data-cur="BOB_OFF">Bs (oficial)</div>
+          <div class="chip" data-cur="BOB_PAR">Bs (paralelo)</div>
+        </div>
+      </div>
+      <div class="control">
+        <label>Rango de fechas</label>
+        <select id="dateRange">
+          <option value="ALL">Todo</option>
+          <option value="M1">Últimos 30 días</option>
+          <option value="M2">Últimos 60 días</option>
+        </select>
+      </div>
+      <div class="control">
+        <label>Warehouse</label>
+        <select id="whFilter"><option value="ALL">Todos</option></select>
+      </div>
+      <div class="control">
+        <label>Carrier</label>
+        <select id="carrierFilter"><option value="ALL">Todos</option></select>
+      </div>
+      <div class="control">
+        <label>Ruta</label>
+        <select id="routeFilter"><option value="ALL">Todas</option></select>
+      </div>
+      <button class="reset" id="resetBtn">Reiniciar filtros</button>
+    </div>
+
+    <!-- KPIs -->
+    <section class="grid kpis">
+      <div class="kpi" id="kpiSalesValue">
+        <div class="title">Ventas Totales (valor)</div>
+        <div class="value">—</div>
+        <div class="delta" id="kpiSalesCurrencyNote">Moneda: USD</div>
+      </div>
+      <div class="kpi" id="kpiSalesUnits">
+        <div class="title">Ventas Totales (unidades)</div>
+        <div class="value">—</div>
+        <span class="pill">Incluye SALE</span>
+      </div>
+      <div class="kpi" id="kpiRatio">
+        <div class="title">Ratio Importado vs. Vendido</div>
+        <div class="value">—</div>
+        <div class="delta">Vendido ÷ Importado</div>
+      </div>
+      <div class="kpi" id="kpiPOR">
+        <div class="title">Perfect Order Rate</div>
+        <div class="value">—</div>
+        <div class="delta">On-time ∧ Complete ∧ No-damage ∧ Payment OK</div>
+      </div>
+      <div class="kpi" id="kpiCostPerShipment">
+        <div class="title">Costo Promedio por Envío</div>
+        <div class="value">—</div>
+        <span class="pill">SHIPMENT</span>
+      </div>
+      <div class="kpi" id="kpiInvTurnover">
+        <div class="title">Inventory Turnover</div>
+        <div class="value">—</div>
+        <span class="pill">COGS / Inventario Prom.</span>
+      </div>
+      <div class="kpi" id="kpiCurrencyHint" style="grid-column: span 6;">
+        <div class="title">Contexto cambiario</div>
+        <div class="value" id="fxHint">Oficial 6.96 · Paralelo 9.50 ~ 10.10</div>
+        <div class="delta">Se aplica por evento</div>
+      </div>
+    </section>
+
+    <!-- CHARTS -->
+    <section class="grid">
+      <div class="panel span-7">
+        <h3>Ventas por fecha</h3>
+        <canvas id="salesLine"></canvas>
+        <div class="legend">Agrupado por orden/fecha; respeta moneda seleccionada</div>
+      </div>
+      <div class="panel span-5">
+        <h3>Distribución de envíos por Carrier (Costo)</h3>
+        <canvas id="shipBar"></canvas>
+        <div class="legend">Costo total por carrier (moneda seleccionada)</div>
+      </div>
+      <div class="panel span-6">
+        <h3>Perfect vs. Imperfect Orders</h3>
+        <canvas id="porDonut"></canvas>
+        <div class="legend">SHIPMENT con/sin condiciones de perfección</div>
+      </div>
+      <div class="panel span-6">
+        <h3>Inventario (valor) vs. COGS</h3>
+        <canvas id="invLine"></canvas>
+        <div class="legend">Snapshots de inventario vs COGS de ventas</div>
+      </div>
+      <div class="panel span-12">
+        <h3>Top incidencias de demora aduanera</h3>
+        <canvas id="delayBar"></canvas>
+        <div class="legend">Cuenta de SHIPMENT por razón de demora (si aplica)</div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      Construido sobre el **modelo estrella** (FACT_OPERATIONS + dimensiones conformadas)
+    </div>
+  </div>
+
+<script>
+/* ===========================
+   MOCK DATA (alineado al modelo estrella)
+   - transaction_type: SALE, PURCHASE, SHIPMENT, INVENTORY_SNAPSHOT
+   - Fechas simuladas dentro de ~60 días
+   - FX por evento: fx_off (BOB oficial), fx_par (BOB paralelo)
+   =========================== */
+
+const parseD = s => new Date(s+"T00:00:00");
+
+const FACTS = [
+  // --- Ventas (SALE) con COGS ---
+  { transaction_type:"SALE", order_date:"2025-08-05", warehouse:"US_WH", carrier:null, route:"US-BO", destination:"SCZ",
+    product:"Laptop 14", customer:"Minorista A", sales_quantity:8, sales_amount_usd:6400, cogs_amount_usd:4800,
+    fx_off:6.96, fx_par:9.60 },
+  { transaction_type:"SALE", order_date:"2025-08-12", warehouse:"US_WH", carrier:null, route:"US-BO", destination:"SCZ",
+    product:"Mouse Pro", customer:"Minorista B", sales_quantity:40, sales_amount_usd:1200, cogs_amount_usd:720,
+    fx_off:6.96, fx_par:9.70 },
+  { transaction_type:"SALE", order_date:"2025-08-21", warehouse:"BO_SCZ", carrier:null, route:"US-BO", destination:"SCZ",
+    product:"Smartwatch", customer:"Online C", sales_quantity:25, sales_amount_usd:3750, cogs_amount_usd:2500,
+    fx_off:6.96, fx_par:9.85 },
+  { transaction_type:"SALE", order_date:"2025-09-02", warehouse:"BO_SCZ", carrier:null, route:"US-BO", destination:"SCZ",
+    product:"Laptop 14", customer:"Online D", sales_quantity:5, sales_amount_usd:4000, cogs_amount_usd:3100,
+    fx_off:6.96, fx_par:10.10 },
+
+  // --- Compras (PURCHASE) para ratio importado ---
+  { transaction_type:"PURCHASE", order_date:"2025-08-03", warehouse:"US_WH", supplier:"Vendor X", purchase_quantity:10, purchase_amount_usd:5200,
+    fx_off:6.96, fx_par:9.40 },
+  { transaction_type:"PURCHASE", order_date:"2025-08-18", warehouse:"US_WH", supplier:"Vendor Y", purchase_quantity:50, purchase_amount_usd:1350,
+    fx_off:6.96, fx_par:9.55 },
+  { transaction_type:"PURCHASE", order_date:"2025-08-28", warehouse:"BO_SCZ", supplier:"Vendor X", purchase_quantity:35, purchase_amount_usd:4200,
+    fx_off:6.96, fx_par:9.75 },
+  { transaction_type:"PURCHASE", order_date:"2025-09-03", warehouse:"BO_SCZ", supplier:"Vendor Z", purchase_quantity:12, purchase_amount_usd:980,
+    fx_off:6.96, fx_par:9.90 },
+
+  // --- Envíos (SHIPMENT) para Cost per Shipment & POR ---
+  { transaction_type:"SHIPMENT", ship_date:"2025-08-06", delivered_date:"2025-08-09", delivery_due_date:"2025-08-10",
+    warehouse:"US_WH", carrier:"DHL", route:"US-BO", destination:"SCZ", shipment_cost_usd:220, weight_kg:65, volume_m3:0.7,
+    on_time_delivery:true, complete_order:true, no_damage:true, payment_ok:true, customs_required:true, customs_cleared:true, delay_reason:null,
+    fx_off:6.96, fx_par:9.50 },
+  { transaction_type:"SHIPMENT", ship_date:"2025-08-15", delivered_date:"2025-08-21", delivery_due_date:"2025-08-20",
+    warehouse:"US_WH", carrier:"UPS", route:"US-BO", destination:"SCZ", shipment_cost_usd:260, weight_kg:72, volume_m3:0.8,
+    on_time_delivery:false, complete_order:true, no_damage:true, payment_ok:true, customs_required:true, customs_cleared:true, delay_reason:"Aduana - inspección",
+    fx_off:6.96, fx_par:9.60 },
+  { transaction_type:"SHIPMENT", ship_date:"2025-08-22", delivered_date:"2025-08-25", delivery_due_date:"2025-08-26",
+    warehouse:"BO_SCZ", carrier:"FedEx", route:"US-BO", destination:"SCZ", shipment_cost_usd:210, weight_kg:50, volume_m3:0.5,
+    on_time_delivery:true, complete_order:true, no_damage:false, payment_ok:true, customs_required:false, customs_cleared:false, delay_reason:null,
+    fx_off:6.96, fx_par:9.70 },
+  { transaction_type:"SHIPMENT", ship_date:"2025-09-04", delivered_date:"2025-09-07", delivery_due_date:"2025-09-07",
+    warehouse:"BO_SCZ", carrier:"DHL", route:"US-BO", destination:"SCZ", shipment_cost_usd:235, weight_kg:68, volume_m3:0.7,
+    on_time_delivery:true, complete_order:false, no_damage:true, payment_ok:true, customs_required:true, customs_cleared:true, delay_reason:"Faltante de ítems",
+    fx_off:6.96, fx_par:10.00 },
+
+  // --- Inventario (INVENTORY_SNAPSHOT) para turnover ---
+  { transaction_type:"INVENTORY_SNAPSHOT", snapshot_date:"2025-08-05", warehouse:"US_WH", inventory_quantity:420, inventory_value_usd:42000,
+    fx_off:6.96, fx_par:9.45 },
+  { transaction_type:"INVENTORY_SNAPSHOT", snapshot_date:"2025-08-20", warehouse:"US_WH", inventory_quantity:380, inventory_value_usd:38700,
+    fx_off:6.96, fx_par:9.65 },
+  { transaction_type:"INVENTORY_SNAPSHOT", snapshot_date:"2025-09-05", warehouse:"BO_SCZ", inventory_quantity:350, inventory_value_usd:36000,
+    fx_off:6.96, fx_par:10.05 },
+];
+
+/* ===========================
+   Estado / Filtros
+   =========================== */
+let currencyMode = "USD"; // "USD" | "BOB_OFF" | "BOB_PAR"
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+function setupFilters(){
+  // Poblar selects dinámicamente
+  const warehouses = uniq(FACTS.map(f => f.warehouse).filter(Boolean));
+  const carriers = uniq(FACTS.filter(f=>f.transaction_type==="SHIPMENT").map(f => f.carrier).filter(Boolean));
+  const routes = uniq(FACTS.map(f => f.route).filter(Boolean));
+
+  fillSelect("#whFilter", warehouses);
+  fillSelect("#carrierFilter", carriers);
+  fillSelect("#routeFilter", routes);
+
+  // Listeners
+  $("#dateRange").addEventListener("change", renderAll);
+  $("#whFilter").addEventListener("change", renderAll);
+  $("#carrierFilter").addEventListener("change", renderAll);
+  $("#routeFilter").addEventListener("change", renderAll);
+  $("#resetBtn").addEventListener("click", ()=>{
+    $("#dateRange").value = "ALL";
+    $("#whFilter").value = "ALL";
+    $("#carrierFilter").value = "ALL";
+    $("#routeFilter").value = "ALL";
+    $$("#currencyChips .chip").forEach(c=>c.classList.remove("active"));
+    $$("#currencyChips .chip")[0].classList.add("active");
+    currencyMode="USD";
+    renderAll();
+  });
+
+  $$("#currencyChips .chip").forEach(ch => {
+    ch.addEventListener("click", ()=>{
+      $$("#currencyChips .chip").forEach(x=>x.classList.remove("active"));
+      ch.classList.add("active");
+      currencyMode = ch.dataset.cur === "BOB_OFF" ? "BOB_OFF" : (ch.dataset.cur === "BOB_PAR" ? "BOB_PAR" : "USD");
+      $("#kpiSalesCurrencyNote").textContent = "Moneda: " + (
+        currencyMode === "USD" ? "USD" : currencyMode==="BOB_OFF" ? "BOB (oficial)" : "BOB (paralelo)"
+      );
+      renderAll();
+    });
+  });
+}
+function fillSelect(sel, values){
+  const el = $(sel);
+  el.innerHTML = `<option value="ALL">Todos</option>` + values.map(v=>`<option value="${v}">${v}</option>`).join("");
+}
+function uniq(arr){ return [...new Set(arr)] }
+
+/* ===========================
+   Helpers de filtro y moneda
+   =========================== */
+function activeFilters(){
+  const now = new Date("2025-09-13"); // fecha "actual" de referencia del mock
+  const range = $("#dateRange").value;
+  let minD = new Date("2000-01-01"), maxD = new Date("2100-01-01");
+  if(range==="M1"){ minD = addDays(now, -30); maxD = now; }
+  if(range==="M2"){ minD = addDays(now, -60); maxD = now; }
+
+  return {
+    minDate: minD, maxDate: maxD,
+    wh: $("#whFilter").value,
+    carrier: $("#carrierFilter").value,
+    route: $("#routeFilter").value
+  };
+}
+function addDays(d, n){ const c = new Date(d); c.setDate(c.getDate()+n); return c; }
+
+function inDateRange(f, {minDate, maxDate}){
+  const d = pickEventDate(f);
+  return (!d || (d>=minDate && d<=maxDate));
+}
+function pickEventDate(f){
+  if(f.transaction_type==="SALE") return parseD(f.order_date);
+  if(f.transaction_type==="PURCHASE") return parseD(f.order_date);
+  if(f.transaction_type==="SHIPMENT") return parseD(f.ship_date);
+  if(f.transaction_type==="INVENTORY_SNAPSHOT") return parseD(f.snapshot_date);
+  return null;
+}
+function passFilters(f, flt){
+  if(flt.wh!=="ALL" && f.warehouse!==flt.wh) return false;
+  if(f.transaction_type==="SHIPMENT"){
+    if(flt.carrier!=="ALL" && f.carrier!==flt.carrier) return false;
+  }
+  if(flt.route!=="ALL" && f.route!==flt.route) return false;
+  return true;
+}
+function convertUSD(xUSD, f){
+  if(!xUSD || isNaN(xUSD)) return 0;
+  if(currencyMode==="USD") return xUSD;
+  if(currencyMode==="BOB_OFF") return xUSD * (f.fx_off ?? 6.96);
+  if(currencyMode==="BOB_PAR") return xUSD * (f.fx_par ?? 9.8);
+  return xUSD;
+}
+function fmtCurrency(n){
+  const isUSD = currencyMode==="USD";
+  const symbol = isUSD ? "$" : "Bs ";
+  return symbol + (n ?? 0).toLocaleString("es-BO", { maximumFractionDigits: 0 });
+}
+
+/* ===========================
+   Cálculo de KPIs
+   =========================== */
+function computeKPIs(data){
+  const sales = data.filter(f=>f.transaction_type==="SALE");
+  const purchases = data.filter(f=>f.transaction_type==="PURCHASE");
+  const shipments = data.filter(f=>f.transaction_type==="SHIPMENT");
+  const snaps = data.filter(f=>f.transaction_type==="INVENTORY_SNAPSHOT");
+
+  const salesUnits = sum(sales.map(f=>f.sales_quantity||0));
+  const salesValue = sum(sales.map(f=>convertUSD(f.sales_amount_usd||0, f)));
+
+  const importedUnits = sum(purchases.map(f=>f.purchase_quantity||0));
+  const ratio = importedUnits>0 ? (sum(sales.map(f=>f.sales_quantity||0)) / importedUnits) : 0;
+
+  const shipCost = sum(shipments.map(f=>convertUSD(f.shipment_cost_usd||0, f)));
+  const shipAvg = shipments.length ? (shipCost / shipments.length) : 0;
+
+  const perfect = shipments.filter(f=>f.on_time_delivery && f.complete_order && f.no_damage && f.payment_ok && (!f.customs_required || f.customs_cleared)).length;
+  const por = shipments.length ? (perfect / shipments.length) : 0;
+
+  // Inventory turnover: COGS / Promedio inventario (valor)
+  const cogsUSD = sum(sales.map(f=>f.cogs_amount_usd||0));
+  // convertir COGS a moneda seleccionada
+  const cogs = sum(sales.map(f=>convertUSD(f.cogs_amount_usd||0, f)));
+
+  // Promedio de inventario en el período (valor)
+  const invVals = snaps.map(f=>convertUSD(f.inventory_value_usd||0, f));
+  const invAvg = invVals.length ? (sum(invVals)/invVals.length) : 0;
+  const turnover = invAvg>0 ? (cogs / invAvg) : 0;
+
+  return { salesUnits, salesValue, ratio, shipAvg, por, turnover, perfect, shipmentsCount: shipments.length };
+}
+function sum(arr){ return arr.reduce((a,b)=>a+(+b||0),0) }
+
+/* ===========================
+   Charts
+   =========================== */
+let salesLine, shipBar, porDonut, invLine, delayBar;
+
+function mountCharts(){
+  // Ventas por fecha
+  salesLine = new Chart($("#salesLine"), {
+    type:'line',
+    data:{ labels:[], datasets:[{label:'Ventas', data:[], tension:.35}] },
+    options:{ responsive:true, plugins:{ legend:{ display:false }}, scales:{ x:{ grid:{ color:'#1f2533'}}, y:{ grid:{ color:'#1f2533'}}}}
+  });
+  // Costos por carrier
+  shipBar = new Chart($("#shipBar"), {
+    type:'bar',
+    data:{ labels:[], datasets:[{label:'Costo', data:[]}] },
+    options:{ responsive:true, plugins:{ legend:{ display:false }}, scales:{ x:{ grid:{ color:'#1f2533'}}, y:{ grid:{ color:'#1f2533'}}}}
+  });
+  // Perfect vs imperfect
+  porDonut = new Chart($("#porDonut"), {
+    type:'doughnut',
+    data:{ labels:['Perfectas','No perfectas'], datasets:[{ data:[0,0]}]},
+    options:{ responsive:true, plugins:{ legend:{ position:'bottom' }}}
+  });
+  // Inventario vs COGS
+  invLine = new Chart($("#invLine"), {
+    type:'line',
+    data:{ labels:[], datasets:[
+      {label:'Inventario (valor)', data:[], tension:.35},
+      {label:'COGS', data:[], tension:.35}
+    ]},
+    options:{ responsive:true, plugins:{ legend:{ position:'bottom' }}, scales:{ x:{ grid:{ color:'#1f2533'}}, y:{ grid:{ color:'#1f2533'}}}}
+  });
+  // Delay reasons
+  delayBar = new Chart($("#delayBar"), {
+    type:'bar',
+    data:{ labels:[], datasets:[{label:'Incidencias', data:[]}] },
+    options:{ responsive:true, plugins:{ legend:{ display:false }}, scales:{ x:{ grid:{ color:'#1f2533'}}, y:{ grid:{ color:'#1f2533'}}}}
+  });
+}
+
+function updateCharts(filtered){
+  // Ventas por fecha
+  const sales = filtered.filter(f=>f.transaction_type==="SALE");
+  const byDate = groupBy(sales, f=>f.order_date);
+  const sLabels = Object.keys(byDate).sort();
+  const sValues = sLabels.map(d => sum(byDate[d].map(f=>convertUSD(f.sales_amount_usd||0, f))));
+  salesLine.data.labels = sLabels;
+  salesLine.data.datasets[0].data = sValues;
+  salesLine.update();
+
+  // Costos por carrier (SHIPMENT)
+  const sh = filtered.filter(f=>f.transaction_type==="SHIPMENT");
+  const byCarrier = groupBy(sh, f=>f.carrier||'N/A');
+  const cLabels = Object.keys(byCarrier);
+  const cValues = cLabels.map(k => sum(byCarrier[k].map(f=>convertUSD(f.shipment_cost_usd||0, f))));
+  shipBar.data.labels = cLabels;
+  shipBar.data.datasets[0].data = cValues;
+  shipBar.update();
+
+  // Perfect vs imperfect
+  const perfect = sh.filter(f=>f.on_time_delivery && f.complete_order && f.no_damage && f.payment_ok && (!f.customs_required || f.customs_cleared)).length;
+  const totalSh = sh.length;
+  porDonut.data.datasets[0].data = [perfect, Math.max(0,totalSh-perfect)];
+  porDonut.update();
+
+  // Inventario vs COGS
+  const snaps = filtered.filter(f=>f.transaction_type==="INVENTORY_SNAPSHOT");
+  const invByDate = groupBy(snaps, f=>f.snapshot_date);
+  const invLabels = Object.keys(invByDate).sort();
+  const invValues = invLabels.map(d => sum(invByDate[d].map(f=>convertUSD(f.inventory_value_usd||0, f))));
+  // COGS por fecha (sumamos COGS de ventas por order_date)
+  const byDateCOGS = groupBy(sales, f=>f.order_date);
+  const cogsValues = invLabels.map(d => sum((byDateCOGS[d]||[]).map(f=>convertUSD(f.cogs_amount_usd||0, f))));
+  invLine.data.labels = invLabels;
+  invLine.data.datasets[0].data = invValues;
+  invLine.data.datasets[1].data = cogsValues;
+  invLine.update();
+
+  // Delay reasons
+  const withDelay = sh.filter(f=>f.delay_reason);
+  const byReason = groupBy(withDelay, f=>f.delay_reason);
+  const dLabels = Object.keys(byReason);
+  const dValues = dLabels.map(k => byReason[k].length);
+  delayBar.data.labels = dLabels;
+  delayBar.data.datasets[0].data = dValues;
+  delayBar.update();
+}
+
+function groupBy(arr, keyFn){
+  return arr.reduce((acc,cur)=>{
+    const k = keyFn(cur);
+    (acc[k]??=[]).push(cur);
+    return acc;
+  },{});
+}
+
+/* ===========================
+   Render principal
+   =========================== */
+function renderAll(){
+  const flt = activeFilters();
+  const filtered = FACTS.filter(f => inDateRange(f, flt) && passFilters(f, flt));
+  const kpis = computeKPIs(filtered);
+
+  // KPIs
+  $("#kpiSalesValue .value").textContent = fmtCurrency(kpis.salesValue);
+  $("#kpiSalesUnits .value").textContent = (kpis.salesUnits||0).toLocaleString("es-BO");
+  $("#kpiRatio .value").textContent = (kpis.ratio||0).toLocaleString("es-BO", { maximumFractionDigits:2 });
+  $("#kpiPOR .value").textContent = ((kpis.por||0)*100).toFixed(1) + "%";
+  $("#kpiCostPerShipment .value").textContent = fmtCurrency(kpis.shipAvg);
+  $("#kpiInvTurnover .value").textContent = (kpis.turnover||0).toLocaleString("es-BO", { maximumFractionDigits:2 });
+
+  // Charts
+  updateCharts(filtered);
+}
+
+/* ===========================
+   Bootstrap
+   =========================== */
+setupFilters();
+mountCharts();
+renderAll();
+
+</script>
+</body>
+</html>
